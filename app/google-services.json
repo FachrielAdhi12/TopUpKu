@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1007134558014",
+    "project_id": "topupku-d4d0f",
+    "storage_bucket": "topupku-d4d0f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1007134558014:android:f7522e868ac1a788a0ce6f",
+        "android_client_info": {
+          "package_name": "com.example.topupku"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC6tSdwXImkJ1EJK9AucTLfvcCqVdk8Xpk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
