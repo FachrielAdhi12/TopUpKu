@@ -3,11 +3,15 @@ package com.example.topupku
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -17,8 +21,13 @@ import androidx.navigation.compose.rememberNavController
 import com.example.topupku.ui.auth.AuthViewModel
 import com.example.topupku.ui.auth.LoginScreen
 import com.example.topupku.ui.auth.RegisterScreen
+import com.example.topupku.ui.category.CategoryScreen
 import com.example.topupku.ui.detail.DetailScreen
+import com.example.topupku.ui.history.HistoryScreen
+import com.example.topupku.ui.history.TransactionDetailScreen
 import com.example.topupku.ui.home.HomeScreen
+import com.example.topupku.ui.payment.CheckoutScreen
+import com.example.topupku.ui.payment.PaymentScreen
 import com.example.topupku.ui.theme.TopUpKuTheme
 import com.example.topupku.utils.Screen
 import com.google.firebase.auth.FirebaseAuth
@@ -44,19 +53,43 @@ fun MainAppStructure() {
     val currentRoute = navBackStackEntry?.destination?.route
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (navigationItems.any { it.route == currentRoute }) {
-                NavigationBar {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 8.dp
+                ) {
                     navigationItems.forEach { item ->
+                        val isSelected = currentRoute == item.route
                         NavigationBarItem(
-                            icon = { Icon(imageVector = item.icon, contentDescription = item.title) },
-                            label = { Text(text = item.title) },
-                            selected = currentRoute == item.route,
+                            icon = { 
+                                Icon(
+                                    imageVector = item.icon, 
+                                    contentDescription = item.title,
+                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray
+                                ) 
+                            },
+                            label = { 
+                                Text(
+                                    text = item.title,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                ) 
+                            },
+                            selected = isSelected,
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                            ),
                             onClick = {
-                                navController.navigate(item.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    restoreState = true
-                                    launchSingleTop = true
+                                if (currentRoute != item.route) {
+                                    navController.navigate(item.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { 
+                                            saveState = true 
+                                        }
+                                        restoreState = true
+                                        launchSingleTop = true
+                                    }
                                 }
                             }
                         )
@@ -65,81 +98,147 @@ fun MainAppStructure() {
             }
         }
     ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = "splash", // UBAH DI SINI: Aplikasi selalu dimulai dari splash
-            modifier = Modifier.padding(innerPadding)
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
         ) {
-            // Halaman Loading Awal
-            composable("splash") {
-                com.example.topupku.ui.splash.SplashScreen(
-                    onInitializationComplete = { targetDestination ->
-                        navController.navigate(targetDestination) {
-                            // Hapus halaman splash dari tumpukan backstack agar tidak bisa di-back
-                            popUpTo("splash") { inclusive = true }
-                        }
-                    }
-                )
-            }
-
-            // Halaman Auth
-            composable("login") {
-                LoginScreen(
-                    viewModel = authViewModel,
-                    onLoginSuccess = {
-                        navController.navigate(Screen.Home.route) {
-                            popUpTo("login") { inclusive = true }
-                        }
-                    },
-                    onNavigateToRegister = { navController.navigate("register") }
-                )
-            }
-            composable("register") {
-                RegisterScreen(
-                    viewModel = authViewModel,
-                    onRegisterSuccess = {
-                        navController.navigate(Screen.Home.route) {
-                            popUpTo("login") { inclusive = true }
-                        }
-                    },
-                    onNavigateToLogin = { navController.popBackStack() }
-                )
-            }
-
-            // Halaman Utama setelah masuk/login
-            composable(Screen.Home.route) {
-                HomeScreen(onProductClick = { productId -> navController.navigate("detail/$productId") })
-            }
-            composable(Screen.Favorite.route) {
-                com.example.topupku.ui.favorite.FavoriteScreen(onGameClick = { gameId -> navController.navigate("detail/$gameId") })
-            }
-            composable(Screen.History.route) {
-                com.example.topupku.ui.history.HistoryScreen()
-            }
-            composable(Screen.Profile.route) {
-                com.example.topupku.ui.profile.AccountScreen(
-                    onLogoutClick = {
-                        // 1. Proses Sign Out dari Firebase
-                        com.google.firebase.auth.FirebaseAuth.getInstance().signOut()
-
-                        // 2. Arahkan kembali ke halaman Login
-                        navController.navigate("login") {
-                            // Bersihkan seluruh tumpukan halaman backstack agar tidak bisa di-back kembali ke Home
-                            popUpTo(navController.graph.id) {
-                                inclusive = true
+            NavHost(
+                navController = navController,
+                startDestination = "splash",
+                modifier = Modifier.padding(innerPadding)
+            ) {
+                composable("splash") {
+                    com.example.topupku.ui.splash.SplashScreen(
+                        onInitializationComplete = { targetDestination ->
+                            navController.navigate(targetDestination) {
+                                popUpTo("splash") { inclusive = true }
                             }
                         }
-                    }
-                )
-            }
+                    )
+                }
 
-            composable("detail/{gameId}") { backStackEntry ->
-                val gameId = backStackEntry.arguments?.getString("gameId")
-                DetailScreen(
-                    gameId = gameId,
-                    onBackClick = { navController.popBackStack() },
-                    onCheckoutClick = { /* Ke halaman payment */ }
-                )
+                composable("login") {
+                    LoginScreen(
+                        viewModel = authViewModel,
+                        onLoginSuccess = {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo("login") { inclusive = true }
+                            }
+                        },
+                        onNavigateToRegister = { navController.navigate("register") }
+                    )
+                }
+                composable("register") {
+                    RegisterScreen(
+                        viewModel = authViewModel,
+                        onRegisterSuccess = {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo("login") { inclusive = true }
+                            }
+                        },
+                        onNavigateToLogin = { navController.popBackStack() }
+                    )
+                }
+
+                composable(Screen.Home.route) {
+                    HomeScreen(
+                        onProductClick = { productId -> navController.navigate("detail/$productId") },
+                        onCategoryClick = { title, key -> navController.navigate("category/$title/$key") }
+                    )
+                }
+
+                composable("category/{title}/{key}") { backStackEntry ->
+                    val title = backStackEntry.arguments?.getString("title") ?: ""
+                    val key = backStackEntry.arguments?.getString("key") ?: ""
+                    CategoryScreen(
+                        categoryTitle = title,
+                        categoryKey = key,
+                        onBackClick = { navController.popBackStack() },
+                        onProductClick = { productId -> navController.navigate("detail/$productId") }
+                    )
+                }
+                composable(Screen.Favorite.route) {
+                    com.example.topupku.ui.favorite.FavoriteScreen(
+                        onProductClick = { productId -> navController.navigate("detail/$productId") }
+                    )
+                }
+                composable(Screen.History.route) {
+                    HistoryScreen(
+                        onTransactionClick = { txId -> navController.navigate("transaction_detail/$txId") }
+                    )
+                }
+                composable("transaction_detail/{txId}") { backStackEntry ->
+                    val txId = backStackEntry.arguments?.getString("txId") ?: ""
+                    TransactionDetailScreen(
+                        transactionId = txId,
+                        onBackClick = { navController.popBackStack() }
+                    )
+                }
+                composable(Screen.Profile.route) {
+                    com.example.topupku.ui.profile.AccountScreen(
+                        onLogoutClick = {
+                            FirebaseAuth.getInstance().signOut()
+                            navController.navigate("login") {
+                                popUpTo(navController.graph.id) { inclusive = true }
+                            }
+                        }
+                    )
+                }
+
+                composable("detail/{productId}") { backStackEntry ->
+                    val productId = backStackEntry.arguments?.getString("productId")
+                    DetailScreen(
+                        productId = productId,
+                        onBackClick = { navController.popBackStack() },
+                        onCheckoutClick = { pId, pName, target, nomName, nomPrice ->
+                            navController.navigate("payment/$pId/$pName/$target/$nomName/$nomPrice")
+                        }
+                    )
+                }
+
+                composable("payment/{productId}/{productName}/{targetId}/{nominalName}/{nominalPrice}") { backStackEntry ->
+                    val pId = backStackEntry.arguments?.getString("productId") ?: ""
+                    val pName = backStackEntry.arguments?.getString("productName") ?: ""
+                    val target = backStackEntry.arguments?.getString("targetId") ?: ""
+                    val nomName = backStackEntry.arguments?.getString("nominalName") ?: ""
+                    val nomPrice = backStackEntry.arguments?.getString("nominalPrice") ?: ""
+                    
+                    PaymentScreen(
+                        productId = pId,
+                        productName = pName,
+                        targetId = target,
+                        nominalName = nomName,
+                        nominalPrice = nomPrice,
+                        onBackClick = { navController.popBackStack() },
+                        onPayClick = { methodId ->
+                            navController.navigate("checkout/$pId/$pName/$target/$nomName/$nomPrice/$methodId")
+                        }
+                    )
+                }
+
+                composable("checkout/{productId}/{productName}/{targetId}/{nominalName}/{nominalPrice}/{methodId}") { backStackEntry ->
+                    val pId = backStackEntry.arguments?.getString("productId") ?: ""
+                    val pName = backStackEntry.arguments?.getString("productName") ?: ""
+                    val target = backStackEntry.arguments?.getString("targetId") ?: ""
+                    val nomName = backStackEntry.arguments?.getString("nominalName") ?: ""
+                    val nomPrice = backStackEntry.arguments?.getString("nominalPrice") ?: ""
+                    val methodId = backStackEntry.arguments?.getString("methodId") ?: ""
+
+                    CheckoutScreen(
+                        productId = pId,
+                        productName = pName,
+                        targetId = target,
+                        nominalName = nomName,
+                        nominalPrice = nomPrice,
+                        methodId = methodId,
+                        onBackClick = { navController.popBackStack() },
+                        onFinishClick = {
+                            navController.navigate(Screen.History.route) {
+                                popUpTo(Screen.Home.route)
+                            }
+                        }
+                    )
+                }
             }
         }
     }

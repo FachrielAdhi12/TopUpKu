@@ -13,21 +13,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.example.topupku.data.model.Product
+import com.example.topupku.utils.FavoriteManager
 import com.example.topupku.utils.Resource
 
 // 1. Data model untuk Fitur Utama
@@ -37,6 +39,7 @@ data class FeatureItem(val title: String, val icon: ImageVector)
 @Composable
 fun HomeScreen(
     onProductClick: (String) -> Unit,
+    onCategoryClick: (String, String) -> Unit,
     viewModel: HomeViewModel = viewModel()
 ) {
     val bestSellerResource by viewModel.bestSellerProducts.collectAsState()
@@ -124,19 +127,64 @@ fun HomeScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(140.dp)
+                        .height(160.dp)
                         .padding(bottom = 16.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                 ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Diskon Kilat Game Favoritmu!",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        // Background Image/Gradient
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                                        colors = listOf(
+                                            MaterialTheme.colorScheme.primary,
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        )
+                                    )
+                                )
+                        )
+                        
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Surface(
+                                color = Color.White.copy(alpha = 0.2f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = "PROMO TERBATAS",
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Diskon Kilat\nGame Favoritmu!",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                lineHeight = 24.sp
+                            )
+                        }
+                        
+                        // Decorative Icon
+                        Icon(
+                            imageVector = Icons.Default.ConfirmationNumber,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(100.dp)
+                                .align(Alignment.BottomEnd)
+                                .offset(x = 20.dp, y = 20.dp)
+                                .graphicsLayer(alpha = 0.1f, rotationZ = -20f),
+                            tint = Color.White
                         )
                     }
                 }
@@ -151,7 +199,19 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     featureList.forEach { feature ->
-                        CategoryItem(feature)
+                        CategoryItem(
+                            feature = feature,
+                            onClick = { 
+                                val key = when(feature.title) {
+                                    "Game & Voucher" -> "game"
+                                    "Pulsa & Data" -> "pulsa"
+                                    "Tagihan" -> "tagihan"
+                                    "E-Wallet" -> "wallet"
+                                    else -> feature.title
+                                }
+                                onCategoryClick(feature.title, key) 
+                            }
+                        )
                     }
                 }
             }
@@ -220,9 +280,10 @@ fun HomeScreen(
                                 } else {
                                     products.forEachIndexed { index, product ->
                                         ProductItemRow(
-                                            rank = index + 1,
                                             product = product,
-                                            onClick = { onProductClick(product.id) }
+                                            onClick = { onProductClick(product.id) },
+                                            rank = index + 1,
+                                            showFavoriteIcon = false // Sembunyikan ikon favorit di produk terlaris
                                         )
                                         if (index < products.size - 1) {
                                             HorizontalDivider(
@@ -248,11 +309,11 @@ fun HomeScreen(
 }
 
 @Composable
-fun CategoryItem(feature: FeatureItem) {
+fun CategoryItem(feature: FeatureItem, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .width(72.dp)
-            .clickable { /* Handle Click */ },
+            .clickable { onClick() },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Surface(
@@ -278,9 +339,19 @@ fun CategoryItem(feature: FeatureItem) {
     }
 }
 
-// 2. Komponen Baris Produk Terlaris
+// 2. Komponen Baris Produk
 @Composable
-fun ProductItemRow(rank: Int, product: Product, onClick: () -> Unit) {
+fun ProductItemRow(
+    product: Product,
+    onClick: () -> Unit,
+    rank: Int? = null,
+    showSoldCount: Boolean = true,
+    showFavoriteIcon: Boolean = true
+) {
+    val context = LocalContext.current
+    val favoriteManager = remember { FavoriteManager(context) }
+    var isFav by remember { mutableStateOf(favoriteManager.isFavorite(product.id)) }
+
     // Tentukan ikon berdasarkan kategori (Mendukung variasi kata)
     val categoryLower = product.category.lowercase()
     val (icon, bgColor) = when {
@@ -310,14 +381,16 @@ fun ProductItemRow(rank: Int, product: Product, onClick: () -> Unit) {
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Rank
-        Text(
-            text = rank.toString(),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.width(24.dp)
-        )
+        // Rank (Jika ada)
+        if (rank != null) {
+            Text(
+                text = rank.toString(),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.width(24.dp)
+            )
+        }
 
         // Icon Box
         Surface(
@@ -325,12 +398,20 @@ fun ProductItemRow(rank: Int, product: Product, onClick: () -> Unit) {
             shape = RoundedCornerShape(8.dp),
             color = bgColor
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.padding(8.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
+            if (product.iconUrl.isNotEmpty()) {
+                AsyncImage(
+                    model = product.iconUrl,
+                    contentDescription = product.name,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.padding(8.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(12.dp))
@@ -343,19 +424,37 @@ fun ProductItemRow(rank: Int, product: Product, onClick: () -> Unit) {
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            val displaySoldCount = when {
-                product.soldCount >= 1000 -> {
-                    val kValue = product.soldCount / 1000.0
-                    if (kValue % 1 == 0.0) "${kValue.toInt()}k Terjual"
-                    else "${String.format("%.1f", kValue)}k Terjual"
+            if (showSoldCount) {
+                val displaySoldCount = when {
+                    product.soldCount >= 1000 -> {
+                        val kValue = product.soldCount / 1000.0
+                        if (kValue % 1 == 0.0) "${kValue.toInt()}k Terjual"
+                        else "${String.format("%.1f", kValue)}k Terjual"
+                    }
+                    else -> "${product.soldCount} Terjual"
                 }
-                else -> "${product.soldCount} Terjual"
+                Text(
+                    text = displaySoldCount,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Text(
-                text = displaySoldCount,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        }
+
+        // Tombol Favorite (Love)
+        if (showFavoriteIcon) {
+            IconButton(
+                onClick = { 
+                    favoriteManager.toggleFavorite(product.id)
+                    isFav = !isFav
+                }
+            ) {
+                Icon(
+                    imageVector = if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = "Simpan ke favorit",
+                    tint = if (isFav) Color.Red else Color.Gray
+                )
+            }
         }
     }
 }
