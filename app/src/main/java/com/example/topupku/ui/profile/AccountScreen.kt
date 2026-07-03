@@ -13,8 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,13 +23,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountScreen(onLogoutClick: () -> Unit) {
+fun AccountScreen(
+    onLogoutClick: () -> Unit,
+    onMenuClick: (String) -> Unit
+) {
     val auth = remember { FirebaseAuth.getInstance() }
-    val user = auth.currentUser
+    var user by remember { mutableStateOf<FirebaseUser?>(auth.currentUser) }
     val scrollState = rememberScrollState()
+
+    // Refresh user data setiap kali layar ditampilkan
+    LaunchedEffect(Unit) {
+        auth.currentUser?.reload()?.addOnCompleteListener {
+            user = auth.currentUser
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -113,17 +123,17 @@ fun AccountScreen(onLogoutClick: () -> Unit) {
 
             // Menu Section: Akun
             ProfileMenuSection(title = "Akun") {
-                ProfileMenuItem(icon = Icons.Default.Edit, label = "Edit Profil") { }
-                ProfileMenuItem(icon = Icons.Default.Security, label = "Keamanan Akun") { }
-                ProfileMenuItem(icon = Icons.Default.Notifications, label = "Notifikasi") { }
+                ProfileMenuItem(icon = Icons.Default.Edit, label = "Edit Profil") { onMenuClick("edit_profile") }
+                ProfileMenuItem(icon = Icons.Default.Security, label = "Keamanan Akun") { onMenuClick("security") }
+                ProfileMenuItem(icon = Icons.Default.Notifications, label = "Notifikasi") { onMenuClick("notifications") }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
             // Menu Section: Umum
             ProfileMenuSection(title = "Umum") {
-                ProfileMenuItem(icon = Icons.AutoMirrored.Filled.HelpOutline, label = "Bantuan & Dukungan") { }
-                ProfileMenuItem(icon = Icons.Default.Info, label = "Tentang Aplikasi") { }
+                ProfileMenuItem(icon = Icons.AutoMirrored.Filled.HelpOutline, label = "Bantuan & Dukungan") { onMenuClick("help") }
+                ProfileMenuItem(icon = Icons.Default.Info, label = "Tentang Aplikasi") { onMenuClick("about") }
                 ProfileMenuItem(
                     icon = Icons.AutoMirrored.Filled.Logout, 
                     label = "Keluar Akun", 

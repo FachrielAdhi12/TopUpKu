@@ -28,6 +28,7 @@ import com.example.topupku.ui.history.TransactionDetailScreen
 import com.example.topupku.ui.home.HomeScreen
 import com.example.topupku.ui.payment.CheckoutScreen
 import com.example.topupku.ui.payment.PaymentScreen
+import com.example.topupku.ui.profile.*
 import com.example.topupku.ui.theme.TopUpKuTheme
 import com.example.topupku.utils.Screen
 import com.google.firebase.auth.FirebaseAuth
@@ -175,14 +176,37 @@ fun MainAppStructure() {
                     )
                 }
                 composable(Screen.Profile.route) {
-                    com.example.topupku.ui.profile.AccountScreen(
+                    AccountScreen(
                         onLogoutClick = {
                             FirebaseAuth.getInstance().signOut()
                             navController.navigate("login") {
                                 popUpTo(navController.graph.id) { inclusive = true }
                             }
-                        }
+                        },
+                        onMenuClick = { route -> navController.navigate(route) }
                     )
+                }
+
+                composable("edit_profile") {
+                    EditProfileScreen(
+                        onBackClick = { navController.popBackStack() },
+                        viewModel = authViewModel
+                    )
+                }
+                composable("security") {
+                    SecurityScreen(
+                        onBackClick = { navController.popBackStack() },
+                        viewModel = authViewModel
+                    )
+                }
+                composable("notifications") {
+                    NotificationSettingsScreen(onBackClick = { navController.popBackStack() })
+                }
+                composable("help") {
+                    HelpSupportScreen(onBackClick = { navController.popBackStack() })
+                }
+                composable("about") {
+                    AboutAppScreen(onBackClick = { navController.popBackStack() })
                 }
 
                 composable("detail/{productId}") { backStackEntry ->
